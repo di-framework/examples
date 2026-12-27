@@ -65,6 +65,10 @@ A long-lived service. It subscribes to the public Meshtastic MQTT broker and wri
 - `maps.jsonl` — one latest place per node. Map reports on `/2/map/` carry the node name and a coarse latitude and longitude. Cleartext position packets on LongFast do the same, labeled with the node id. Encrypted packets stay off this list.
 - `stats.json` — counts of still-encrypted LongFast envelopes. Those payloads are not decoded.
 
+The collector is the only writer of these objects. It reads each one once, the first time it has something to add, and from then on appends or merges in memory and writes its own copy; `traffic.jsonl` keeps the latest 200 records. A read that fails is not an empty object: until a read has succeeded the collector rejects the write, logs it, and reads again on the next message, so a failed read never replaces the stored history. A failed write keeps the in-memory copy and the next write persists it.
+
+One limit remains at startup. wash 2.8.0's NATS blobstore reports every failed `info()` as `object '<name>' does not exist`, the same answer as for an object that was never written. The collector therefore asks twice, 250 ms apart, before it starts a fresh object; two such failures in a row on a restart are still indistinguishable from an empty container.
+
 `MQTT_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD`, and `MQTT_TOPICS` override the public broker defaults. `MQTT_TOPICS` is a comma-separated list. `MQTT_CLIENT_ID` overrides the generated client id.
 
 The collector declares `allowedIpNameLookups: ["mqtt.meshtastic.org"]`. On a tenant target the CLI turns that into an `egress` backing service and binding; the platform grants the connection once an administrator approves the destination (`egressAllowedDestinations` in `deploy/Pulumi.yaml`). Pointing `MQTT_URL` at another broker needs that broker approved the same way.
