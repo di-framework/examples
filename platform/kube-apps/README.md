@@ -4,7 +4,6 @@ The [main verification apps](FEATURES.md) add six prerelease examples for the ne
 service bindings, static assets, actors, cron, queues, and migrations. Run
 `bun run verify:features` to rebuild, deploy, and verify them against the linked framework.
 
-
 Fifteen TypeScript HTTP apps use locally linked DI Framework packages and target
 WASI 0.3 components with its wasmCloud extension. Each default export is a Fetch
 router; the extension supplies the WASI adapter and generates the Kubernetes
@@ -34,23 +33,23 @@ PostgreSQL host plugin and provisions a database in the platform namespace. `bun
 pass against the live components, including JSON POST `/quote`. Operator
 readiness alone does not prove the guest can serve a request.
 
-| App / HTTP Host | Requests | Demonstrates |
-| --- | --- | --- |
-| `greeter` | `GET /greet/Ada?lang=es` | Container-managed greeting service, route parameters, query parameters |
-| `catalog` | `GET /products?q=mug`, `GET /products/mug` | Shared injectable catalog, filtering, JSON responses and 404s |
-| `quotes` | `POST /quote` | Property injection with `@Component(ProductCatalog)`, body validation, totals in integer cents |
-| `node-runtime` | `GET /verify` | Seeded JSON files, memory filesystem writes and ENOENT, process environment, Buffer, path, AsyncLocalStorage, createRequire failure |
-| `node-crypto` | `GET /verify` | SHA-256, HMAC, HKDF and AES-GCM reference vectors, tamper rejection, ECDH, WASI randomness, UUIDs and randomInt bounds |
-| `node-tls` | `GET /verify` | HTTPS Agent, raw TLS, existing TCP socket handoff, wrong server-name rejection |
-| `node-http` | `GET /verify` | Node HTTP chunked POST/response over WASI TCP |
-| `config` | `POST /verify` | ConfigMap overrides, merged `getAll`, missing keys |
-| `secrets` | `POST /verify` | Kubernetes Secret lookup/reveal, digest comparison, missing-key errors |
-| `keyvalue` | `POST /verify` | Redis-backed bucket set/get/update/delete |
-| `blobstore` | `POST /verify` | NATS JetStream object write/read/delete using WIT streams |
-| `messaging` | `POST /verify` | NATS publish and request/reply against a separate TLS-authenticated responder |
-| `outgoing-http` | `POST /verify` | Native `OutgoingHttp.send` to an in-cluster HTTP fixture |
-| `postgres` | `POST /verify`, `GET /health` | DI-managed native PostgreSQL binding, Secret-backed host configuration, real SQL insert/read/update/delete |
-| `node-network` | `GET /verify`, `GET /verify/ip` | TCP and UDP echo over WASI sockets, service DNS resolution |
+| App / HTTP Host | Requests                                   | Demonstrates                                                                                                                        |
+| --------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `greeter`       | `GET /greet/Ada?lang=es`                   | Container-managed greeting service, route parameters, query parameters                                                              |
+| `catalog`       | `GET /products?q=mug`, `GET /products/mug` | Shared injectable catalog, filtering, JSON responses and 404s                                                                       |
+| `quotes`        | `POST /quote`                              | Property injection with `@Component(ProductCatalog)`, body validation, totals in integer cents                                      |
+| `node-runtime`  | `GET /verify`                              | Seeded JSON files, memory filesystem writes and ENOENT, process environment, Buffer, path, AsyncLocalStorage, createRequire failure |
+| `node-crypto`   | `GET /verify`                              | SHA-256, HMAC, HKDF and AES-GCM reference vectors, tamper rejection, ECDH, WASI randomness, UUIDs and randomInt bounds              |
+| `node-tls`      | `GET /verify`                              | HTTPS Agent, raw TLS, existing TCP socket handoff, wrong server-name rejection                                                      |
+| `node-http`     | `GET /verify`                              | Node HTTP chunked POST/response over WASI TCP                                                                                       |
+| `config`        | `POST /verify`                             | ConfigMap overrides, merged `getAll`, missing keys                                                                                  |
+| `secrets`       | `POST /verify`                             | Kubernetes Secret lookup/reveal, digest comparison, missing-key errors                                                              |
+| `keyvalue`      | `POST /verify`                             | Redis-backed bucket set/get/update/delete                                                                                           |
+| `blobstore`     | `POST /verify`                             | NATS JetStream object write/read/delete using WIT streams                                                                           |
+| `messaging`     | `POST /verify`                             | NATS publish and request/reply against a separate TLS-authenticated responder                                                       |
+| `outgoing-http` | `POST /verify`                             | Native `OutgoingHttp.send` to an in-cluster HTTP fixture                                                                            |
+| `postgres`      | `POST /verify`, `GET /health`              | DI-managed native PostgreSQL binding, Secret-backed host configuration, real SQL insert/read/update/delete                          |
+| `node-network`  | `GET /verify`, `GET /verify/ip`            | TCP and UDP echo over WASI sockets, service DNS resolution                                                                          |
 
 Every app also has `GET /`, `GET /health`, and a JSON 404 fallback. The catalog
 contains three read-only fixtures shared at build time with the quote app. Quotes
@@ -348,16 +347,16 @@ curl --fail-with-body --max-time 15 -sS -H 'Host: node-tls' \
 
 Verified versions:
 
-| Part | Version / revision |
-| --- | --- |
+| Part                            | Version / revision                         |
+| ------------------------------- | ------------------------------------------ |
 | DI Framework local PR #413 head | `53e241cb63c5f3bcc5d81a773148c1ee27a20fc4` |
-| componentize-qjs | `0.4.4-di.2` |
-| Bun | `1.3.14` |
-| Kubesolo / Kubernetes | `1.2.0` / `1.35.7+kubesolo-v1.2.0` |
-| wasmCloud operator chart | `2.8.0` |
-| wash host | `2.8.0`, default features plus `wasi-tls` |
-| Wasmtime in the host | `47.0.3` (upstream Cargo.lock) |
-| Host platform | Linux arm64 |
+| componentize-qjs                | `0.4.4-di.2`                               |
+| Bun                             | `1.3.14`                                   |
+| Kubesolo / Kubernetes           | `1.2.0` / `1.35.7+kubesolo-v1.2.0`         |
+| wasmCloud operator chart        | `2.8.0`                                    |
+| wash host                       | `2.8.0`, default features plus `wasi-tls`  |
+| Wasmtime in the host            | `47.0.3` (upstream Cargo.lock)             |
+| Host platform                   | Linux arm64                                |
 
 The built runtime image's observed index digest is
 `sha256:00f802dd795876cec409574df6d6a4df900c5b10c5b63ef898ef7b5f1be0fd00`.

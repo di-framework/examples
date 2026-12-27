@@ -6,6 +6,7 @@ This example demonstrates **deployment-aware `@Cron` execution** in `@di-framewo
 
 1. **Application-Facing API**:
    Services use standard `@Cron(schedule, options)` annotations.
+
    ```typescript
    @Injectable()
    export class MaintenanceService {
@@ -48,6 +49,7 @@ This example demonstrates **deployment-aware `@Cron` execution** in `@di-framewo
 
 5. **Local Manual Job Invocation Without Delays**:
    For testing and operational maintenance, scheduled jobs can be invoked immediately without waiting for timers:
+
    ```typescript
    const result = await container.invokeCronJob('nightly-prune');
    console.log(result.success, result.durationMs);

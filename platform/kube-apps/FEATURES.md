@@ -6,14 +6,14 @@ nonzero when a build, Kubernetes validation, deployment, or live probe fails.
 Run reports, logs, and generated manifests stay in the ignored `.local/` directory;
 record verification results in the pull request description.
 
-| App | Local verification | Kubernetes acceptance |
-| --- | --- | --- |
-| `private-checkout` | Named service injection, authorized checkout, rejected unbound caller | `/verify` through the compiled component; these two services share one component |
-| `static-site` | Packaged HTML/JSON, MIME and cache headers, ETag/304, HEAD, missing and traversal paths | The same assertions through HTTP ingress |
-| `actor-counter` | Serialized calls, transactional rollback, migrations, deduplication, SQLite restart, inspection/reload/reset, actor CLI; separate RPC test over loopback HTTP with grants and deadlines | Generated actor adapter on the PVC-backed storage host; remote increment/read/rollback |
-| `scheduled-maintenance` | External mode suppresses timers, resolves injected audit service, awaits completion | Generated CronJob invoked manually and completion confirmed from logs |
-| `durable-receipts` | Producer idempotency, persisted queue restart, retry/backoff, dead-letter retention, manual retry, queue CLI | HTTP enqueue and duplicate submission, followed by polling for completed consumption on the storage host |
-| `schema-migrations` | SQLite schema upgrade ordering, dry run, history, restart, migration CLI | Build the SQLite-backed component, deploy on the storage host, and invoke `/verify` to check schema and migration history |
+| App                     | Local verification                                                                                                                                                                      | Kubernetes acceptance                                                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `private-checkout`      | Named service injection, authorized checkout, rejected unbound caller                                                                                                                   | `/verify` through the compiled component; these two services share one component                                          |
+| `static-site`           | Packaged HTML/JSON, MIME and cache headers, ETag/304, HEAD, missing and traversal paths                                                                                                 | The same assertions through HTTP ingress                                                                                  |
+| `actor-counter`         | Serialized calls, transactional rollback, migrations, deduplication, SQLite restart, inspection/reload/reset, actor CLI; separate RPC test over loopback HTTP with grants and deadlines | Generated actor adapter on the PVC-backed storage host; remote increment/read/rollback                                    |
+| `scheduled-maintenance` | External mode suppresses timers, resolves injected audit service, awaits completion                                                                                                     | Generated CronJob invoked manually and completion confirmed from logs                                                     |
+| `durable-receipts`      | Producer idempotency, persisted queue restart, retry/backoff, dead-letter retention, manual retry, queue CLI                                                                            | HTTP enqueue and duplicate submission, followed by polling for completed consumption on the storage host                  |
+| `schema-migrations`     | SQLite schema upgrade ordering, dry run, history, restart, migration CLI                                                                                                                | Build the SQLite-backed component, deploy on the storage host, and invoke `/verify` to check schema and migration history |
 
 The actors and schema examples deliberately use the new SQLite APIs. Local Bun
 success is not evidence that those APIs work inside QuickJS. The build and

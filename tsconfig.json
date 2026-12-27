@@ -21,8 +21,7 @@
     "noUncheckedIndexedAccess": false,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
-    "noPropertyAccessFromIndexSignature": false,
-    "baseUrl": "."
+    "noPropertyAccessFromIndexSignature": false
   },
   "include": ["**/*.ts"],
   "exclude": [

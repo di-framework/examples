@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import defaultExport, { router } from './index';
+import { useContainer } from '@di-framework/core';
+import { LoggerService } from '@di-framework/services-example/LoggerService';
+
+// `./index` resolves LoggerService while it loads, and other suites clear the
+// shared container, so register it again before importing the example.
+if (!useContainer().has(LoggerService)) {
+  useContainer().register(LoggerService, { singleton: true });
+}
+const { default: defaultExport, router, EchoController } = await import('./index');
 
 // A tiny helper to create Requests with JSON
 function jsonReq(url: string, method: string, body?: any) {
@@ -9,9 +17,6 @@ function jsonReq(url: string, method: string, body?: any) {
     body: body ? JSON.stringify(body) : undefined,
   });
 }
-
-import { useContainer } from '@di-framework/core';
-import { EchoController } from './index';
 
 describe('http-router example', () => {
   // Prime the container to ensure controller is registered in the same instance
@@ -29,7 +34,6 @@ describe('http-router example', () => {
   });
 
   test('POST /echo echoes message with timestamp', async () => {
-    const { LoggerService } = await import('@di-framework/services-example/LoggerService');
     const container = useContainer();
     if (!container.has(LoggerService)) container.register(LoggerService, { singleton: true });
     if (!container.has(EchoController)) container.register(EchoController, { singleton: true });

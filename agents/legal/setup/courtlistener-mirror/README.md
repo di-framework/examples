@@ -22,14 +22,14 @@ Each source JSON object contains an opinion ID and an `embeddings` array. Each
 array entry contains `chunk_number`, `chunk`, and a numeric `embedding`.
 [`import_vectors.py`](import_vectors.py) maps those entries as follows:
 
-| Source | Destination |
-| --- | --- |
-| `id` + `chunk_number` | Vector key `opinion_id:chunk_number` |
-| `embedding` | `data.float32`, exactly **768 dimensions** |
-| `chunk` | Non-filterable metadata `text` |
-| Opinion ID | Filterable metadata `opinion_id`, stored as a **string** |
-| Chunk number | Filterable metadata `chunk_number`, stored as a number |
-| Source object key and ETag | Non-filterable metadata `source_key`, `source_etag` |
+| Source                     | Destination                                              |
+| -------------------------- | -------------------------------------------------------- |
+| `id` + `chunk_number`      | Vector key `opinion_id:chunk_number`                     |
+| `embedding`                | `data.float32`, exactly **768 dimensions**               |
+| `chunk`                    | Non-filterable metadata `text`                           |
+| Opinion ID                 | Filterable metadata `opinion_id`, stored as a **string** |
+| Chunk number               | Filterable metadata `chunk_number`, stored as a number   |
+| Source object key and ETag | Non-filterable metadata `source_key`, `source_etag`      |
 
 The index uses **cosine distance**. The model name's `512` describes chunking, not
 vector dimensions. Text whose metadata would exceed the importer's conservative
@@ -273,17 +273,17 @@ boot failures. The bootstrap uploads logs every minute after installation and on
 
 Status fields:
 
-| Field | Meaning |
-| --- | --- |
-| `phase` | `running`, `complete`, `failed`, or `paused_runtime_limit` |
-| `objects` | Source opinion JSON objects in committed pages |
-| `vectors` | Chunk vectors in committed pages; not an independent index count |
-| `source_bytes` | Source JSON bytes read for committed pages |
-| `pages` | Fully committed listing pages |
-| `updated_at` | Unix timestamp of this status |
-| `elapsed_seconds` | Elapsed time in the current worker process |
-| `next_token` | S3 listing continuation token for resume |
-| `error` | Exception traceback when the importer reports failure |
+| Field             | Meaning                                                          |
+| ----------------- | ---------------------------------------------------------------- |
+| `phase`           | `running`, `complete`, `failed`, or `paused_runtime_limit`       |
+| `objects`         | Source opinion JSON objects in committed pages                   |
+| `vectors`         | Chunk vectors in committed pages; not an independent index count |
+| `source_bytes`    | Source JSON bytes read for committed pages                       |
+| `pages`           | Fully committed listing pages                                    |
+| `updated_at`      | Unix timestamp of this status                                    |
+| `elapsed_seconds` | Elapsed time in the current worker process                       |
+| `next_token`      | S3 listing continuation token for resume                         |
+| `error`           | Exception traceback when the importer reports failure            |
 
 Use two samples to measure `Δsource_bytes / Δtime` or `Δvectors / Δtime`.
 Do not divide lifetime counts by `elapsed_seconds` after a resume: counts persist,
@@ -406,16 +406,16 @@ aws s3 rb "s3://$MIRROR_STATE_BUCKET" --force
 
 For identifying the already-running deployment, not values to paste into a new account:
 
-| Resource | Value |
-| --- | --- |
-| Account / region | `547107369396` / `us-west-2` |
-| Vector bucket / index | `courtlistener` / `modernbert-768` |
-| Index ARN | `arn:aws:s3vectors:us-west-2:547107369396:bucket/courtlistener/index/modernbert-768` |
-| State bucket | `courtlistener-import-547107369396-us-west-2` |
-| Initial worker | `i-0d27ee163b7a1ca3e`, `m7i-flex.large` |
-| AMI used | `ami-03db3415e6524c5d2` |
-| Role / instance profile | `courtlistener-vector-import` |
-| Security group | `sg-019ea2044b040708d` |
+| Resource                | Value                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| Account / region        | `547107369396` / `us-west-2`                                                         |
+| Vector bucket / index   | `courtlistener` / `modernbert-768`                                                   |
+| Index ARN               | `arn:aws:s3vectors:us-west-2:547107369396:bucket/courtlistener/index/modernbert-768` |
+| State bucket            | `courtlistener-import-547107369396-us-west-2`                                        |
+| Initial worker          | `i-0d27ee163b7a1ca3e`, `m7i-flex.large`                                              |
+| AMI used                | `ami-03db3415e6524c5d2`                                                              |
+| Role / instance profile | `courtlistener-vector-import`                                                        |
+| Security group          | `sg-019ea2044b040708d`                                                               |
 
 The importer was observed committing pages and serving queries. No full-corpus
 completion was established when this guide was written. A real query through the

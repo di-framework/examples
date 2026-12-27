@@ -106,54 +106,55 @@ import {
   enhancer,
   formatRecordingSummary,
   summaryLayer,
-} from "./src/index.ts";
+} from './src/index.ts';
 
 const spectator = createBaseballSpectator({
   chatModel,
   visionModel,
   priors: {
-    teamName: "Owls",
-    teamColors: "navy/white",
-    focusPlayers: [{ number: "7", name: "Emma" }],
+    teamName: 'Owls',
+    teamColors: 'navy/white',
+    focusPlayers: [{ number: '7', name: 'Emma' }],
   },
   enhancers: [summaryLayer(chatModel)],
 });
 
-const log = await spectator.record("/path/to/game.mp4", { enhance: true });
+const log = await spectator.record('/path/to/game.mp4', { enhance: true });
 console.log(formatRecordingSummary(log));
 
-await spectator.recordLive({ /* uses LIVE_URL when url omitted */ });
+await spectator.recordLive({
+  /* uses LIVE_URL when url omitted */
+});
 
 await spectator.enhance([
   enhancer({
-    id: "identity",
+    id: 'identity',
     model: anotherModel,
-    instructions:
-      "Resolve jersey numbers to names from priors only; never invent players.",
+    instructions: 'Resolve jersey numbers to names from priors only; never invent players.',
   }),
 ]);
 ```
 
 ## Commands and flags
 
-| Command / flag | What it does |
-| --- | --- |
-| `bun start` | Interactive spectator TUI |
-| `bun start --live` | Live pull from `LIVE_URL` until Ctrl+C |
-| `bun start --live --url …` | Override stream URL |
-| `bun start --live --demo` | Synthetic pattern (no OBS) |
-| `bun start --record FILE` | Observe a finished local video (full file) |
-| `bun start --video FILE` | Short sample (default 120s) |
-| `bun start --enhance LOG` | Append a model layer (`--with summary`) |
-| `/live` | Same as `--live` using `LIVE_URL` |
-| `/record PATH` | Same as `--record` |
-| `/video PATH` | Two-minute sample |
-| `--output path.json` | Checkpoint the game log while running |
-| `--segment N` | Live segment length in seconds (1–20, default 5) |
-| `--max-seconds N` | Stop live capture after N seconds of timeline |
-| `--fps 0.5..2` | Frame sample rate (default 1) |
-| `--mode sideline\|broadcast` | Observation bias (default sideline) |
-| `bun start --stats` | Legacy season-tracker chat |
+| Command / flag               | What it does                                     |
+| ---------------------------- | ------------------------------------------------ |
+| `bun start`                  | Interactive spectator TUI                        |
+| `bun start --live`           | Live pull from `LIVE_URL` until Ctrl+C           |
+| `bun start --live --url …`   | Override stream URL                              |
+| `bun start --live --demo`    | Synthetic pattern (no OBS)                       |
+| `bun start --record FILE`    | Observe a finished local video (full file)       |
+| `bun start --video FILE`     | Short sample (default 120s)                      |
+| `bun start --enhance LOG`    | Append a model layer (`--with summary`)          |
+| `/live`                      | Same as `--live` using `LIVE_URL`                |
+| `/record PATH`               | Same as `--record`                               |
+| `/video PATH`                | Two-minute sample                                |
+| `--output path.json`         | Checkpoint the game log while running            |
+| `--segment N`                | Live segment length in seconds (1–20, default 5) |
+| `--max-seconds N`            | Stop live capture after N seconds of timeline    |
+| `--fps 0.5..2`               | Frame sample rate (default 1)                    |
+| `--mode sideline\|broadcast` | Observation bias (default sideline)              |
+| `bun start --stats`          | Legacy season-tracker chat                       |
 
 ## How observation works
 
