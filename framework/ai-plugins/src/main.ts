@@ -4,6 +4,8 @@ import {
   type AgentPlugin,
   type AgentPluginMcpServer,
   loadPluginDirectory,
+  type PluginCatalogDiagnostic,
+  type PluginValidationResult,
   resolvePluginPackageDirectories,
   validatePluginCatalog,
 } from '@di-framework/ai-utils';
@@ -12,6 +14,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 export const exampleRoot = join(import.meta.dir, '..');
 export const OFFICIAL_PLUGIN_PACKAGE = '@di-framework/plugin';
+/** The stdio MCP server the official plugin declares in its `mcp_config.json`. */
+export const OFFICIAL_MCP_SERVER = 'di-framework';
 
 /** Expand `${pluginDir}` placeholders used by the official plugin mcp_config.json. */
 export function expandPluginDirPlaceholders(value: string, pluginDir: string): string {
@@ -93,7 +97,7 @@ export interface OfficialPluginMcpSession {
  */
 export async function connectOfficialPluginMcp(
   plugin: AgentPlugin = loadOfficialPlugin(),
-  serverName = 'di-framework-mcp',
+  serverName = OFFICIAL_MCP_SERVER,
 ): Promise<OfficialPluginMcpSession> {
   const launch = resolvePluginMcpStdioLaunch(plugin, serverName);
   const transport = new StdioClientTransport({
@@ -116,7 +120,32 @@ export async function connectOfficialPluginMcp(
   };
 }
 
+/**
+ * Error findings that stop the live example: anything wrong with the plugin itself (manifest,
+ * MCP config, hooks, rules, sources).
+ *
+ * Findings about a skill's content (`skill-*`) do not stop it. The example starts the MCP server
+ * declared by the plugin manifest and never reads a skill's resources, so a skill finding cannot
+ * change what runs here. Those findings are still reported: see {@link describeDiagnostic} and
+ * {@link LiveExampleResult.findings}.
+ */
+export function blockingDiagnostics(
+  catalog: Pick<PluginValidationResult, 'diagnostics'>,
+): PluginCatalogDiagnostic[] {
+  return catalog.diagnostics.filter(
+    (diagnostic) => diagnostic.severity === 'error' && !diagnostic.code.startsWith('skill-'),
+  );
+}
+
+export function describeDiagnostic(diagnostic: PluginCatalogDiagnostic): string {
+  return `${diagnostic.severity} ${diagnostic.code}: ${diagnostic.message}`;
+}
+
 export interface LiveExampleResult {
+  /** What `validatePluginCatalog` said about the plugin; `false` when {@link findings} has errors. */
+  readonly catalogValid: boolean;
+  /** Every validation finding, including the ones that did not stop the run. */
+  readonly findings: readonly string[];
   readonly pluginName: string;
   readonly skillNames: readonly string[];
   readonly ruleNames: readonly string[];
@@ -139,15 +168,17 @@ export function listPluginSkillNames(plugin: AgentPlugin): string[] {
 
 /**
  * Validate the official plugin, connect its MCP, and call the keyless
- * {@code di_scaffold_provider} tool.
+ * {@code di_scaffold_provider} tool. Fails closed on {@link blockingDiagnostics}; every other
+ * finding is returned in the result.
  */
 export async function runLiveExample(
   connect: typeof connectOfficialPluginMcp = connectOfficialPluginMcp,
   loadCatalog: typeof loadOfficialPluginCatalog = loadOfficialPluginCatalog,
 ): Promise<LiveExampleResult> {
   const catalog = loadCatalog();
-  if (!catalog.valid) {
-    throw new Error(catalog.diagnostics.map((d) => d.message).join('\n'));
+  const blocking = blockingDiagnostics(catalog);
+  if (blocking.length > 0) {
+    throw new Error(blocking.map((d) => d.message).join('\n'));
   }
   const plugin = catalog.plugins[0];
   if (plugin == null) {
@@ -162,6 +193,8 @@ export async function runLiveExample(
     });
     const scaffoldPreview = JSON.stringify(scaffold.content ?? scaffold, null, 2);
     return {
+      catalogValid: catalog.valid,
+      findings: catalog.diagnostics.map(describeDiagnostic),
       pluginName: plugin.name,
       skillNames: listPluginSkillNames(plugin),
       ruleNames: plugin.rules.map((rule) => rule.name),
@@ -182,6 +215,8 @@ export async function runAiPluginsMain(
   if (!isMain) return;
   const result = await live();
   console.log(`plugin: ${result.pluginName}`);
+  console.log(`catalog: ${result.catalogValid ? 'valid' : 'invalid'}`);
+  for (const finding of result.findings) console.log(`finding: ${finding}`);
   console.log(`skills: ${result.skillNames.join(', ') || '(none)'}`);
   console.log(`rules: ${result.ruleNames.join(', ') || '(none)'}`);
   console.log(`mcp: ${result.mcpServers.join(', ') || '(none)'}`);
