@@ -13,9 +13,10 @@ export const instance = process.env.DI_KUBE_NAME ?? 'local';
  * hook's repository instead. `git rev-parse --local-env-vars` lists exactly those variables.
  */
 export function gitCheckoutEnv(): Record<string, string> {
-  const local = Bun.spawnSync(['git', 'rev-parse', '--local-env-vars'])
-    .stdout.toString()
-    .split('\n');
+  const listed = Bun.spawnSync(['git', 'rev-parse', '--local-env-vars']);
+  // Without the list nothing would be dropped, so do not run git with a guess.
+  if (listed.exitCode !== 0) throw new Error('git rev-parse --local-env-vars failed');
+  const local = listed.stdout.toString().split(/\r?\n/);
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env))
     if (value !== undefined && !local.includes(name)) env[name] = value;
