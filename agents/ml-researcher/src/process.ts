@@ -20,7 +20,48 @@ export interface ProcessResult {
 }
 export type ProcessRunner = (request: ProcessRequest) => Promise<ProcessResult>;
 
-/** No shell interpolation; cancellation terminates the process group on Unix. */
+/**
+ * Variables git uses to name a repository instead of discovering it from the working directory
+ * (`git rev-parse --local-env-vars`). Git exports them to hooks and to `rebase --exec` commands,
+ * and neither `cwd` nor `git -C` overrides them: a child that inherits `GIT_DIR` reads and writes
+ * that repository, not the one it was started in.
+ */
+const GIT_REPOSITORY_VARIABLES = new Set([
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_CONFIG',
+  'GIT_CONFIG_PARAMETERS',
+  'GIT_CONFIG_COUNT',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_IMPLICIT_WORK_TREE',
+  'GIT_GRAFT_FILE',
+  'GIT_INDEX_FILE',
+  'GIT_NO_REPLACE_OBJECTS',
+  'GIT_REPLACE_REF_BASE',
+  'GIT_PREFIX',
+  'GIT_SHALLOW_FILE',
+  'GIT_COMMON_DIR',
+]);
+
+/**
+ * The environment a child starts with: this process's, minus the variables that would point git
+ * at a repository other than the one in `cwd`, plus the request's own (which always win).
+ */
+export function childEnvironment(
+  overrides: Record<string, string> = {},
+  inherited: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(inherited))
+    if (value !== undefined && !GIT_REPOSITORY_VARIABLES.has(name)) env[name] = value;
+  return { ...env, ...overrides };
+}
+
+/**
+ * No shell interpolation; cancellation terminates the process group on Unix. Every command acts on
+ * the repository in its `cwd`, whatever git environment this process was started with.
+ */
 export const runProcess: ProcessRunner = async (request) => {
   request.signal?.throwIfAborted();
   const timeout = request.timeoutMs ?? 600_000;
@@ -29,7 +70,7 @@ export const runProcess: ProcessRunner = async (request) => {
     const started = Date.now();
     const child = spawn(request.command, [...request.args], {
       cwd: request.cwd,
-      env: { ...process.env, ...request.env },
+      env: childEnvironment(request.env),
       detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe'],
     });

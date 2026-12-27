@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { binary, instance, run, workspace } from './platform';
+import { binary, gitCheckoutEnv, instance, run, workspace } from './platform';
 
 const revision = '5c4ec4a3d008b3f401d9e763515f434deebc9936';
 const image = 'docker.io/di-framework/wash:2.8.0-tls';
@@ -23,17 +23,21 @@ export async function prepareTlsRuntime() {
   try {
     if (!(await succeeds(['docker', 'image', 'inspect', image]))) {
       const source = join(directory, 'source');
-      await run([
-        'git',
-        'clone',
-        '--depth',
-        '1',
-        '--branch',
-        'v2.8.0',
-        'https://github.com/wasmCloud/wasmCloud.git',
-        source,
-      ]);
-      const actual = await run(['git', 'rev-parse', 'HEAD'], { cwd: source, capture: true });
+      const env = gitCheckoutEnv();
+      await run(
+        [
+          'git',
+          'clone',
+          '--depth',
+          '1',
+          '--branch',
+          'v2.8.0',
+          'https://github.com/wasmCloud/wasmCloud.git',
+          source,
+        ],
+        { env },
+      );
+      const actual = await run(['git', 'rev-parse', 'HEAD'], { cwd: source, capture: true, env });
       if (actual !== revision) throw new Error(`Unexpected wasmCloud v2.8.0 revision: ${actual}`);
       await run([
         'docker',
