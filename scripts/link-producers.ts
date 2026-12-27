@@ -79,6 +79,22 @@ export function discoverProducerPackages(producerPath: string): PackageEntry[] {
   return results;
 }
 
+/**
+ * The environment for a git command aimed at another checkout. Git exports `GIT_DIR` and friends
+ * to hooks, and neither `cwd` nor `-C` overrides them, so a command that inherits them acts on the
+ * hook's repository instead. `git rev-parse --local-env-vars` lists exactly those variables.
+ */
+function gitCheckoutEnv(): Record<string, string> {
+  const listed = Bun.spawnSync(['git', 'rev-parse', '--local-env-vars']);
+  // Without the list nothing would be dropped, so do not run git with a guess.
+  if (listed.exitCode !== 0) throw new Error('git rev-parse --local-env-vars failed');
+  const local = listed.stdout.toString().split(/\r?\n/);
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env))
+    if (value !== undefined && !local.includes(name)) env[name] = value;
+  return env;
+}
+
 export async function linkProducers(
   producerPaths: string[],
   examplesWorkspace = resolve(import.meta.dir, '..'),
@@ -99,7 +115,9 @@ export async function linkProducers(
     }
     allPackages.push(...packages);
 
-    const rev = Bun.spawnSync(['git', '-C', absPath, 'rev-parse', 'HEAD']);
+    const rev = Bun.spawnSync(['git', '-C', absPath, 'rev-parse', 'HEAD'], {
+      env: gitCheckoutEnv(),
+    });
     if (rev.exitCode === 0) {
       producerRevisions[absPath] = rev.stdout.toString().trim();
     }

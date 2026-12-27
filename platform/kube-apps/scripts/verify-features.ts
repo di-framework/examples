@@ -12,7 +12,7 @@ import {
 } from '@di-framework/cli-plugin-platform';
 import { verifyStaticSite } from '../shared/feature-checks';
 import { featureGates, requireGates } from '../shared/verification-gates';
-import { kubectl, outputs, run, workspace } from './platform';
+import { gitCheckoutEnv, kubectl, outputs, run, workspace } from './platform';
 
 const names = [
   'private-checkout',
@@ -30,7 +30,9 @@ const reportDirectory = resolve(workspace, '.local/verification-main');
 mkdirSync(reportDirectory, { recursive: true });
 rmSync(resolve(reportDirectory, 'report.json'), { force: true });
 const framework = await Bun.file(resolve(workspace, '.local/framework.json')).json();
-const revision = Bun.spawnSync(['git', '-C', framework.directory, 'rev-parse', 'HEAD']);
+const revision = Bun.spawnSync(['git', '-C', framework.directory, 'rev-parse', 'HEAD'], {
+  env: gitCheckoutEnv(),
+});
 if (revision.exitCode !== 0 || revision.stdout.toString().trim() !== framework.revision)
   throw new Error('Framework revision changed; rebuild and rerun link:framework');
 const manifest = await Bun.file(resolve(workspace, 'package.json')).json();

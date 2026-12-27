@@ -65,7 +65,7 @@ export async function openDirectoryStore(directory: string): Promise<CollectorSt
     },
     saveMap(event) {
       return enqueue(async () => {
-        const maps = await readMaps(mapPath);
+        const maps = parseMaps(await readExisting(mapPath));
         const index = maps.findIndex((entry) => samePlace(entry, event));
         if (index >= 0) maps[index] = event;
         else maps.push(event);
@@ -75,7 +75,7 @@ export async function openDirectoryStore(directory: string): Promise<CollectorSt
     },
     addEncrypted(stat) {
       return enqueue(async () => {
-        const stats = await readStats(statsPath);
+        const stats = parseStats(await readExisting(statsPath));
         const found = stats.find((entry) => sameStat(entry, stat));
         if (found) found.count += 1;
         else stats.push({ ...stat, count: 1 });
@@ -85,13 +85,13 @@ export async function openDirectoryStore(directory: string): Promise<CollectorSt
   };
 }
 
-async function readStats(path: string): Promise<TrafficStat[]> {
+/** The file's text, or `undefined` when there is no file yet. Any other read error is thrown. */
+async function readExisting(path: string): Promise<string | undefined> {
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isStat);
-  } catch {
-    return [];
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
   }
 }
 
@@ -105,26 +105,6 @@ function isStat(value: unknown): value is TrafficStat {
     typeof stat.from === 'number' &&
     typeof stat.count === 'number'
   );
-}
-
-async function readMaps(path: string): Promise<MapEvent[]> {
-  try {
-    const text = await readFile(path, 'utf8');
-    const maps: MapEvent[] = [];
-    for (const line of text.split('\n')) {
-      if (line.trim().length === 0) continue;
-      try {
-        const parsed = JSON.parse(line) as MapEvent;
-        if (typeof parsed.longName === 'string' && typeof parsed.shortName === 'string')
-          maps.push(parsed);
-      } catch {
-        // A torn write is not a place.
-      }
-    }
-    return maps;
-  } catch {
-    return [];
-  }
 }
 
 function samePlace(
@@ -176,7 +156,7 @@ async function* byteStream(value: string): AsyncGenerator<Uint8Array> {
   yield new TextEncoder().encode(value);
 }
 
-async function streamText(stream: AsyncIterable<Uint8Array | number>): Promise<string> {
+async function streamBytes(stream: AsyncIterable<Uint8Array | number>): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   for await (const chunk of stream) {
     chunks.push(typeof chunk === 'number' ? Uint8Array.of(chunk) : chunk);
@@ -187,7 +167,7 @@ async function streamText(stream: AsyncIterable<Uint8Array | number>): Promise<s
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
 
 async function openMeshContainer(blobstore: MeshBlobstore): Promise<MeshContainer> {
@@ -202,26 +182,109 @@ async function openMeshContainer(blobstore: MeshBlobstore): Promise<MeshContaine
   }
 }
 
+/**
+ * Whether an `objectInfo` error says the object is absent. Providers word it differently:
+ * `no-such-object`, or `object '<name>' does not exist` from wash's NATS backends. The text may
+ * arrive in an error result or as the payload of a thrown component error.
+ */
+function reportsMissing(error: unknown): boolean {
+  const payload =
+    error !== null && typeof error === 'object' && 'payload' in error ? error.payload : undefined;
+  const message = error instanceof Error ? error.message : String(error);
+  return /no-such-object|does not exist/i.test(`${message} ${JSON.stringify(payload ?? '')}`);
+}
+
+function readFailure(name: string, reason: string, cause?: unknown): Error {
+  return new Error(`blobstore could not read ${name}: ${reason}`, { cause });
+}
+
+/**
+ * The object's text, or `undefined` when the blobstore reports that it does not exist. Everything
+ * else that goes wrong is thrown: a caller must never mistake a failed read for an empty object.
+ */
 async function readObject(container: MeshContainer, name: string): Promise<string | undefined> {
+  let info: { size?: number | bigint } | undefined;
   try {
-    const info = unwrap<{ size?: number | bigint }>(await container.objectInfo(name));
-    const size = Number(info.size ?? 0);
-    if (!Number.isFinite(size) || size <= 0) return '';
-    // The blobstore probe reads with end equal to the byte length.
-    const body = unwrap<AsyncIterable<Uint8Array | number>>(await container.getData(name, 0, size));
-    return await streamText(body);
-  } catch {
-    return undefined;
+    info = unwrap<{ size?: number | bigint } | undefined>(await container.objectInfo(name));
+  } catch (error) {
+    if (reportsMissing(error)) return undefined;
+    throw readFailure(name, 'object-info failed', error);
   }
+  const size = typeof info?.size === 'bigint' ? Number(info.size) : info?.size;
+  if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0)
+    throw readFailure(name, 'object-info returned no usable size');
+  if (size === 0) return '';
+  let bytes: Uint8Array;
+  try {
+    // The blobstore probe reads with end equal to the byte length. Info just found the object,
+    // so a missing-object answer here is a failure too.
+    bytes = await streamBytes(
+      unwrap<AsyncIterable<Uint8Array | number>>(await container.getData(name, 0, size)),
+    );
+  } catch (error) {
+    throw readFailure(name, 'get-data failed', error);
+  }
+  if (bytes.length !== size)
+    throw readFailure(name, `expected ${size} bytes, received ${bytes.length}`);
+  return new TextDecoder().decode(bytes);
 }
 
 async function writeObject(container: MeshContainer, name: string, body: string): Promise<void> {
   unwrap(await container.writeData(name, byteStream(body)));
 }
 
+export type BlobStoreOptions = {
+  /** Pause before a missing-object answer is checked again. Injectable for tests. */
+  wait?: (ms: number) => Promise<void>;
+};
+
+const CONFIRM_MISSING_AFTER_MS = 250;
+
+/**
+ * One object that the collector reads once and from then on writes from memory.
+ *
+ * The collector is the only writer of its objects, so after the first read it knows their
+ * content and never needs the blobstore's answer again. That matters because the answer cannot
+ * be trusted before a rewrite: wash 2.8.0's NATS backends report every failed `info()` as
+ * `object '<name>' does not exist`, and a rewrite based on "empty" would replace the history.
+ *
+ * - Until a read has succeeded the content is unknown and `update` rejects without writing.
+ *   The next call reads again.
+ * - A missing-object answer is believed only when a second read, a moment later, agrees.
+ * - A failed write keeps the updated content, so the next write persists it.
+ */
+function remembered<T>(
+  container: MeshContainer,
+  name: string,
+  parse: (text: string | undefined) => T,
+  format: (value: T) => string,
+  wait: (ms: number) => Promise<void>,
+) {
+  let known: { value: T } | undefined;
+  const load = async (): Promise<{ value: T }> => {
+    let text = await readObject(container, name);
+    if (text === undefined) {
+      await wait(CONFIRM_MISSING_AFTER_MS);
+      text = await readObject(container, name);
+    }
+    return { value: parse(text) };
+  };
+  return {
+    async update(change: (value: T) => void): Promise<void> {
+      known ??= await load();
+      change(known.value);
+      await writeObject(container, name, format(known.value));
+    },
+  };
+}
+
 /** Collector writes. mesh-site reads the same container through its own binding. */
-export async function openBlobStore(blobstore: MeshBlobstore): Promise<CollectorStore> {
+export async function openBlobStore(
+  blobstore: MeshBlobstore,
+  options: BlobStoreOptions = {},
+): Promise<CollectorStore> {
   const container = await openMeshContainer(blobstore);
+  const wait = options.wait ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let chain = Promise.resolve();
   const enqueue = <T>(work: () => Promise<T>): Promise<T> => {
     const run = chain.then(work, work);
@@ -231,35 +294,47 @@ export async function openBlobStore(blobstore: MeshBlobstore): Promise<Collector
     );
     return run;
   };
+  const traffic = remembered(
+    container,
+    TRAFFIC_OBJECT,
+    (text) => (text ?? '').split('\n').filter((line) => line.trim().length > 0),
+    (lines) => `${lines.join('\n')}\n`,
+    wait,
+  );
+  const maps = remembered(
+    container,
+    MAPS_OBJECT,
+    parseMaps,
+    (entries) => `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`,
+    wait,
+  );
+  const stats = remembered(container, STATS_OBJECT, parseStats, JSON.stringify, wait);
   return {
     saveTraffic(record) {
-      return enqueue(async () => {
-        const lines = ((await readObject(container, TRAFFIC_OBJECT)) ?? '')
-          .split('\n')
-          .filter((line) => line.trim().length > 0);
-        lines.push(JSON.stringify(record));
-        const kept = lines.slice(-TRAFFIC_CAP);
-        await writeObject(container, TRAFFIC_OBJECT, `${kept.join('\n')}\n`);
-      });
+      return enqueue(() =>
+        traffic.update((lines) => {
+          lines.push(JSON.stringify(record));
+          lines.splice(0, Math.max(0, lines.length - TRAFFIC_CAP));
+        }),
+      );
     },
     saveMap(event) {
-      return enqueue(async () => {
-        const maps = parseMaps(await readObject(container, MAPS_OBJECT));
-        const index = maps.findIndex((entry) => samePlace(entry, event));
-        if (index >= 0) maps[index] = event;
-        else maps.push(event);
-        const body = maps.map((entry) => JSON.stringify(entry)).join('\n');
-        await writeObject(container, MAPS_OBJECT, `${body}\n`);
-      });
+      return enqueue(() =>
+        maps.update((entries) => {
+          const index = entries.findIndex((entry) => samePlace(entry, event));
+          if (index >= 0) entries[index] = event;
+          else entries.push(event);
+        }),
+      );
     },
     addEncrypted(stat) {
-      return enqueue(async () => {
-        const stats = parseStats(await readObject(container, STATS_OBJECT));
-        const found = stats.find((entry) => sameStat(entry, stat));
-        if (found) found.count += 1;
-        else stats.push({ ...stat, count: 1 });
-        await writeObject(container, STATS_OBJECT, JSON.stringify(stats));
-      });
+      return enqueue(() =>
+        stats.update((entries) => {
+          const found = entries.find((entry) => sameStat(entry, stat));
+          if (found) found.count += 1;
+          else entries.push({ ...stat, count: 1 });
+        }),
+      );
     },
   };
 }
