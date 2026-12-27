@@ -26,12 +26,14 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.13",
     "@types/bun": "latest",
+    "@types/node": "^26.6.3",
     "typescript": "^5.9.3"
   },
   "peerDependencies": {
     "typescript": "^5.9.3"
   },
   "overrides": {
+    "@di-framework/actors": "^6",
     "@di-framework/ai": "^6",
     "@di-framework/ai-utils": "^6",
     "@di-framework/bindings": "^6",
