@@ -16,10 +16,7 @@ No API keys are required. Local MCP tools such as `di_scaffold_provider` and
 docs search HTTP API.
 
 ```ts
-import {
-  loadOfficialPluginCatalog,
-  connectOfficialPluginMcp,
-} from './main.ts';
+import { loadOfficialPluginCatalog, connectOfficialPluginMcp } from './main.ts';
 
 const catalog = loadOfficialPluginCatalog();
 const plugin = catalog.plugins[0]!;

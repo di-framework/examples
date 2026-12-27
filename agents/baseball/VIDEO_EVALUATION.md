@@ -29,15 +29,15 @@ different observations. `VISION_MODEL` can select an available model explicitly.
 
 | Check                   | Result                                                               |
 | ----------------------- | -------------------------------------------------------------------- |
-| Source coverage         | 0–29.312616 seconds, two successful windows; status `complete`         |
-| Proposed outcome        | One solo home run, Nimmo batting, Winn pitching                       |
-| Scoreboard              | Texas 0, Mets 1 then Mets 2; bottom of the sixth, no outs              |
-| Evidence                | Delivery/swing frames and the explicit solo-home-run graphic          |
-| First event interval    | 0.016683–10.026683 seconds, ID `v0-1`                                  |
-| Second window           | Replay linked to `v0-1`; no additional live play                       |
-| Candidate counts        | `{}`; the live event has non-null uncertainty                         |
+| Source coverage         | 0–29.312616 seconds, two successful windows; status `complete`       |
+| Proposed outcome        | One solo home run, Nimmo batting, Winn pitching                      |
+| Scoreboard              | Texas 0, Mets 1 then Mets 2; bottom of the sixth, no outs            |
+| Evidence                | Delivery/swing frames and the explicit solo-home-run graphic         |
+| First event interval    | 0.016683–10.026683 seconds, ID `v0-1`                                |
+| Second window           | Replay linked to `v0-1`; no additional live play                     |
+| Candidate counts        | `{}`; the live event has non-null uncertainty                        |
 | Uncertain observation   | Ball clearing the wall is difficult to resolve in the sampled frames |
-| Saved game/player stats | None; output is a review-required game log                            |
+| Saved game/player stats | None; output is a review-required game log                           |
 
 The model used the explicit broadcast graphic as evidence for the home run while
 retaining uncertainty about the ball clearing the wall. Sampled frames were inspected

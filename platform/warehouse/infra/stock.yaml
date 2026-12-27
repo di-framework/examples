@@ -5,7 +5,7 @@ metadata:
 data:
   backend: redis
   url: redis://warehouse-redis:6379
-  prefix: 'warehouse:pallets:'
+  prefix: "warehouse:pallets:"
 ---
 apiVersion: apps/v1
 kind: Deployment

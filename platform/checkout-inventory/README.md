@@ -8,6 +8,7 @@ It illustrates how independently deployable services can communicate privately w
 
 1. **Declared Exported Operations**:
    The `InventoryService` exposes `reserve(items)`, `release(reservationId)`, and `checkStock(sku)` using `@ExportService`:
+
    ```ts
    @Container()
    @ExportService({
@@ -19,6 +20,7 @@ It illustrates how independently deployable services can communicate privately w
 
 2. **Named Dependency Injection**:
    The `CheckoutService` injects the `inventory` binding using `@ServiceBinding`:
+
    ```ts
    @Container()
    export class CheckoutService {
@@ -56,11 +58,13 @@ It illustrates how independently deployable services can communicate privately w
 ## Running Locally
 
 Run the local multi-service mesh:
+
 ```bash
 bun run dev
 ```
 
 Run tests:
+
 ```bash
 bun test
 ```
