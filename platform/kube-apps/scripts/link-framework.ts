@@ -1,5 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gitCheckoutEnv } from './platform';
 
 const workspace = resolve(import.meta.dir, '..');
 const framework = resolve(process.env.DI_FRAMEWORK_DIR ?? resolve(workspace, '../../di-framework'));
@@ -34,7 +35,9 @@ for (const name of Object.keys(manifest.overrides)) {
   console.log(`${name} → ${actual}`);
 }
 
-const revision = Bun.spawnSync(['git', '-C', framework, 'rev-parse', 'HEAD']);
+const revision = Bun.spawnSync(['git', '-C', framework, 'rev-parse', 'HEAD'], {
+  env: gitCheckoutEnv(),
+});
 if (revision.exitCode !== 0) throw new Error('Cannot record framework revision');
 await Bun.write(
   resolve(workspace, '.local/framework.json'),

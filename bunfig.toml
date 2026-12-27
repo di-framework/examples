@@ -8,3 +8,5 @@ coveragePathIgnorePatterns = [
   "**/coverage/**",
   "**/dist/**",
 ]
+# Git hooks run this suite: drop inherited GIT_* variables and the developer's git config first.
+preload = ["./tests/helpers/git-sandbox.ts"]
