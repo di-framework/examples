@@ -20,7 +20,7 @@
   "dependencies": {
     "@di-framework/ai": "^6",
     "@di-framework/ai-utils": "^6",
-    "@di-framework/core": "^5.3.7",
+    "@di-framework/core": "^6.1.0",
     "@di-framework/examples-shared": "workspace:*"
   },
   "devDependencies": {

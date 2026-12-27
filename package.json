@@ -33,6 +33,7 @@
     "typescript": "^5.9.3"
   },
   "overrides": {
+    "@di-framework/actors": "^6",
     "@di-framework/ai": "^6",
     "@di-framework/ai-utils": "^6",
     "@di-framework/bindings": "^6",
