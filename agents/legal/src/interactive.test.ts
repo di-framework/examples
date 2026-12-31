@@ -5,8 +5,39 @@ import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { ChatResponse, FakeChatModel, MessageWindowChatMemory } from '@di-framework/ai';
 import { createLegalAgent } from './agent.ts';
+import {
+  type CaseConversation,
+  ConversationSession,
+  type ConversationStore,
+} from './conversations.ts';
 import { type ChatTerminal, type InteractiveAgent, runInteractive } from './interactive.ts';
 import { createTerminal } from './terminal.ts';
+
+function memoryConversationStore(): ConversationStore {
+  const conversations: CaseConversation[] = [];
+  return {
+    async list() {
+      return [...conversations].sort((left, right) =>
+        right.updatedAt.localeCompare(left.updatedAt),
+      );
+    },
+    async create(label) {
+      const conversation = {
+        publicId: crypto.randomUUID(),
+        label,
+        conversationId: '',
+        updatedAt: new Date().toISOString(),
+      };
+      conversation.conversationId = conversation.publicId;
+      conversations.push(conversation);
+      return conversation;
+    },
+    async touch(publicId) {
+      const conversation = conversations.find((entry) => entry.publicId === publicId);
+      if (conversation) conversation.updatedAt = new Date().toISOString();
+    },
+  };
+}
 
 function terminal(lines: string[]) {
   const output: string[] = [];
@@ -198,6 +229,90 @@ test('session memory retains exchanges without retaining stale case-data snapsho
     memory.clear('session');
     await legal.agent.chat('Start fresh');
     expect(model.calls[2]?.messages.some((message) => message.text === 'Virginia')).toBe(false);
+  } finally {
+    await legal.close();
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+test('case conversation commands list, create, and switch without calling the model', async () => {
+  const conversations = new ConversationSession(memoryConversationStore());
+  await conversations.open();
+  const ui = terminal(['/cases', '/new Smith matter', '/cases', '/case Current', '/exit']);
+  const prompts: string[] = [];
+  await runInteractive(
+    {
+      agent: {
+        chat: async (message) => {
+          prompts.push(message);
+          return { content: 'reply' };
+        },
+      },
+      conversations,
+      clearHistory: () => {},
+      close: async () => {},
+    },
+    ui.io,
+  );
+  expect(prompts).toEqual([]);
+  expect(ui.output.some((text) => text.includes('Current case'))).toBe(true);
+  expect(ui.output.some((text) => text.includes('Started case conversation "Smith matter".'))).toBe(
+    true,
+  );
+  expect(ui.output.some((text) => text.includes('Smith matter'))).toBe(true);
+  expect(
+    ui.output.some((text) => text.includes('Switched to case conversation "Current case".')),
+  ).toBe(true);
+  expect(conversations.current.label).toBe('Current case');
+});
+
+test('/resume is the only command that opens the case sidebar', async () => {
+  const conversations = new ConversationSession(memoryConversationStore());
+  await conversations.open();
+  const ui = terminal(['/cases', '/resume', '/exit']);
+  const sidebars: Array<string | null> = [];
+  ui.io.setSidebar = (sidebar) => {
+    sidebars.push(sidebar ? sidebar.items.map((item) => item.label).join(',') : null);
+  };
+  await runInteractive(
+    {
+      agent: {
+        chat: async () => ({ content: 'reply' }),
+      },
+      conversations,
+      clearHistory: () => {},
+      close: async () => {},
+    },
+    ui.io,
+  );
+  expect(sidebars[0]).toBeNull();
+  expect(sidebars.some((value) => value?.includes('Current case'))).toBe(true);
+  expect(ui.output.some((text) => text.includes('Current case'))).toBe(true);
+});
+
+test('switching conversations keeps each case history separate', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'legal-conversations-'));
+  await mkdir(join(workspace, '.agents/plugin'), { recursive: true });
+  await cp(
+    resolve(import.meta.dir, '../.agents/plugins/legal'),
+    join(workspace, '.agents/plugin/legal'),
+    { recursive: true },
+  );
+  const memory = new MessageWindowChatMemory({ maxMessages: 40 });
+  const model = new FakeChatModel((prompt) => ChatResponse.of(prompt.getUserMessage().text ?? ''));
+  const legal = await createLegalAgent(model, {
+    workspace,
+    mcp: false,
+    conversationMemory: memory,
+    conversationId: 'case-a',
+  });
+  try {
+    await legal.agent.chat('Facts for case A', { conversationId: 'case-a' });
+    await legal.agent.chat('Facts for case B', { conversationId: 'case-b' });
+    await legal.agent.chat('Continue case A', { conversationId: 'case-a' });
+    const continued = model.calls[2];
+    expect(continued?.messages.some((message) => message.text === 'Facts for case A')).toBe(true);
+    expect(continued?.messages.some((message) => message.text === 'Facts for case B')).toBe(false);
   } finally {
     await legal.close();
     await rm(workspace, { recursive: true, force: true });

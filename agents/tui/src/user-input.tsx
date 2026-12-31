@@ -1,50 +1,50 @@
-// Adapted from gsio src/userInput.tsx (MIT); see ../NOTICE.md.
-
-import { Box, Newline, Text } from 'ink';
-import React from 'react';
+/** @jsxImportSource @opentui/react */
+import type { TextareaRenderable } from '@opentui/core';
+import type { Ref } from 'react';
 
 export type UserInputProps = {
-  value: string;
-  cursor: number;
-  debug?: boolean;
   prompt?: string;
-  lastInput?: string;
-  lastFlags?: string;
-  lastAction?: string;
+  focused?: boolean;
+  textareaRef?: Ref<TextareaRenderable>;
+  onContentChange?: (value: string) => void;
+  onSubmit?: () => void;
+  onKeyDown?: (event: { preventDefault(): void; name: string }) => void;
 };
 
-export const UserInput = ({
-  value,
-  cursor,
-  debug = false,
-  prompt = '> ',
-  lastInput,
-  lastFlags,
-  lastAction,
-}: UserInputProps) => {
-  const left = value.slice(0, cursor);
-  const right = value.slice(cursor);
-
+export function UserInput({
+  prompt = 'You> ',
+  focused = true,
+  textareaRef,
+  onContentChange,
+  onSubmit,
+  onKeyDown,
+}: UserInputProps) {
   return (
-    <Box flexDirection="column" flexShrink={0} marginTop={1}>
-      <Text>
-        <Text color="magenta">{prompt}</Text>
-        {left}
-        <Text color="magenta">|</Text>
-        {right}
-      </Text>
-
-      {debug && (
-        <>
-          <Newline />
-          <Text color="gray">[debug] input: {lastInput}</Text>
-          <Text color="gray">[debug] flags: {lastFlags}</Text>
-          <Text color="gray">[debug] action: {lastAction}</Text>
-          <Text color="gray">
-            [debug] cursor: {cursor}/{value.length}
-          </Text>
-        </>
-      )}
-    </Box>
+    <box flexDirection="row" width="100%" marginTop={1}>
+      <text fg="#E879F9">{prompt}</text>
+      <textarea
+        ref={textareaRef}
+        flexGrow={1}
+        minHeight={1}
+        maxHeight={6}
+        focused={focused}
+        wrapMode="word"
+        placeholder="Type a message or / for commands"
+        textColor="#F9FAFB"
+        focusedTextColor="#F9FAFB"
+        onContentChange={() => {
+          const current =
+            textareaRef && typeof textareaRef !== 'function' ? textareaRef.current : undefined;
+          onContentChange?.(current?.plainText ?? '');
+        }}
+        onSubmit={onSubmit}
+        onKeyDown={onKeyDown}
+        keyBindings={[
+          { name: 'return', action: 'submit' },
+          { name: 'return', shift: true, action: 'newline' },
+          { name: 'return', meta: true, action: 'newline' },
+        ]}
+      />
+    </box>
   );
-};
+}

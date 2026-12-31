@@ -575,7 +575,7 @@ if (import.meta.main) {
     try {
       await embedQuery('jurisdiction');
       console.error(
-        'CourtListener ONNX query model ready (768 dimensions, @di-framework/ml WASM).',
+        'CourtListener ONNX query model ready (768 dimensions, ONNX Runtime Web WASM).',
       );
     } finally {
       closeEmbeddings();

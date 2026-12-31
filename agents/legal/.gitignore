@@ -1,6 +1,10 @@
 # dependencies (bun install)
 node_modules
 
+# Local conversation metadata and SQLite journals
+/db.sqlite
+/db.sqlite-*
+
 # output
 out
 dist
@@ -32,3 +36,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Finder (MacOS) folder config
 .DS_Store
+
+# Private case snapshots
+/legal-references/*/exports/

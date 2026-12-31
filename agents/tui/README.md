@@ -1,8 +1,9 @@
 # Shared agent TUI
 
 `@di-framework/tui` is a Bun/TypeScript workspace package used by the legal and
-baseball agents. It adapts gsio's Ink/React Markdown renderer, input component,
-and chat presentation. See [source attribution](NOTICE.md).
+baseball agents. Interactive sessions render with OpenTUI. The controller,
+input queue, and readline adapter stay independent of the renderer. See
+[source attribution](NOTICE.md) for the earlier gsio editing behavior.
 
 From the repository root:
 
@@ -15,10 +16,10 @@ bun run --cwd packages/tui typecheck
 
 The echo demo needs no credentials or model connection. Both agents use the
 same UI through their existing `bun start` commands. Interactive terminals get
-Ink rendering; redirected or piped streams use readline and plain text.
+OpenTUI rendering; redirected or piped streams use readline and plain text.
 `createTerminal({ mode: 'plain' })` forces the plain adapter.
 
-In the Ink UI, type `/` to open the command picker and keep typing to filter
+In the OpenTUI UI, type `/` to open the command picker and keep typing to filter
 by prefix. Use ↑/↓ to select a command and Tab or Enter to complete it. Press
 Enter again to submit. Escape dismisses the picker. Commands that take
 arguments complete with a trailing space. In `/paste` mode the picker offers
@@ -79,7 +80,7 @@ while a request runs, and EOF drains that queue before cleanup.
 - **State:** `createTerminalModel` is an observable input queue and transcript
   with no React or process dependency. `editInput` is a pure reducer.
 - **Adapters:** `createReadlineTerminal` accepts streams and an optional signal
-  source. `createTerminal` supplies process defaults and chooses Ink/readline.
+  source. `createTerminal` supplies process defaults and chooses OpenTUI/readline.
 - **Views:** `Markdown`, `UserInput`, `MessageView`, and `ChatView` are exported
   from `@di-framework/tui/components`. The views do not call an agent.
 
@@ -94,8 +95,8 @@ const replies = model.getSnapshot().messages.filter((m) => m.role === 'assistant
 ```
 
 The package tests use deferred promises for deterministic in-flight
-cancellation, injected streams for EOF/queue behavior, and Ink's testing
-library for actual key bindings and rendering. The agent integration tests
+cancellation, injected streams for EOF/queue behavior, and OpenTUI's test
+renderer for actual key bindings and rendering. The agent integration tests
 cover case commands and photo/video drafts without network calls.
 
 This is a private source package for the Bun workspace. Publishing compiled

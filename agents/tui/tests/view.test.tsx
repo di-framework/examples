@@ -1,81 +1,109 @@
 import { afterEach, expect, test } from 'bun:test';
-import { cleanup, render } from 'ink-testing-library';
-import React from 'react';
+import { testRender } from '@opentui/react/test-utils';
 import { ChatView } from '../src/components.ts';
 import { createTerminalModel, runChat } from '../src/core.ts';
 
-afterEach(cleanup);
-const flush = () => new Promise((resolve) => setImmediate(resolve));
+const setups: Array<{ renderer: { destroy(): void } }> = [];
 
-test('Ink input reaches the injected model, including DEL backspace and multiline paste', async () => {
-  const model = createTerminalModel();
-  const view = render(<ChatView model={model} />);
-  await flush();
-  const line = model.terminal.readLine('You> ');
-  view.stdin.write('hellx');
-  view.stdin.write('\x7f');
-  view.stdin.write('o\nworld');
-  view.stdin.write('\r');
-  expect(await line).toBe('hello\nworld');
-  model.terminal.write('**A reply**', { role: 'assistant' });
-  await flush();
-  expect(view.frames.join('\n')).toContain('A reply');
+afterEach(() => {
+  for (const setup of setups.splice(0)) setup.renderer.destroy();
 });
 
-test('Ctrl+C interrupts and Ctrl+D resolves EOF through the actual Ink bindings', async () => {
+async function renderChat(model: ReturnType<typeof createTerminalModel>) {
+  const setup = await testRender(<ChatView model={model} />, { width: 80, height: 24 });
+  setups.push(setup);
+  await setup.renderOnce();
+  return setup;
+}
+
+test('OpenTUI shows a case sidebar and switches with keyboard selection', async () => {
+  const model = createTerminalModel();
+  model.terminal.setSidebar?.({
+    title: 'Cases',
+    actionLabel: '+ New case',
+    items: [
+      { id: 'a', label: 'Current case', detail: 'now', group: 'Today', active: true },
+      { id: 'b', label: 'Smith matter', detail: '2h', group: 'Today' },
+    ],
+  });
+  const selected: string[] = [];
+  model.terminal.onSidebarSelect?.((id) => {
+    selected.push(id);
+  });
+  const view = await renderChat(model);
+  const frame = await view.waitForFrame((value) => value.includes('Smith matter'));
+  expect(frame).toContain('+ New case');
+  expect(frame).toContain('Current case');
+  view.mockInput.pressArrow('down');
+  view.mockInput.pressEnter();
+  await view.waitFor(() => selected.length === 1);
+  expect(selected).toEqual(['b']);
+});
+
+test('OpenTUI input reaches the injected model, including backspace and multiline paste', async () => {
+  const model = createTerminalModel();
+  const view = await renderChat(model);
+  const line = model.terminal.readLine('You> ');
+  await view.mockInput.typeText('hellx');
+  view.mockInput.pressBackspace();
+  await view.mockInput.typeText('o');
+  view.mockInput.pasteBracketedText('\nworld');
+  view.mockInput.pressEnter();
+  expect(await line).toBe('hello\nworld');
+  model.terminal.write('**A reply**', { role: 'assistant' });
+  const frame = await view.waitForFrame((value) => value.includes('A reply'));
+  expect(frame).toContain('A reply');
+});
+
+test('Ctrl+C interrupts and Ctrl+D resolves EOF through the OpenTUI bindings', async () => {
   const model = createTerminalModel();
   let interrupts = 0;
   model.terminal.onInterrupt(() => {
     interrupts++;
   });
-  const view = render(<ChatView model={model} />);
-  await flush();
-  view.stdin.write('\x03');
+  const view = await renderChat(model);
+  view.mockInput.pressCtrlC();
   expect(interrupts).toBe(1);
   const line = model.terminal.readLine('You> ');
-  view.stdin.write('\x04');
+  view.mockInput.pressKey('d', { ctrl: true });
   expect(await line).toBeNull();
 });
 
-test('Ink shows filtered commands, follows arrows, and completes with Tab and Enter before submitting', async () => {
+test('OpenTUI shows filtered commands, follows arrows, and completes with Tab and Enter before submitting', async () => {
   const model = createTerminalModel();
   model.terminal.setCommands?.([
     { name: '/intake', description: 'Start intake' },
     { name: '/issues', description: 'Identify issues' },
     { name: '/help', description: 'Show commands' },
   ]);
-  const view = render(<ChatView model={model} />);
-  await flush();
-  view.stdin.write('/');
-  await flush();
-  expect(view.lastFrame()).toContain('❯ /intake');
-  expect(view.lastFrame()).toContain('/help');
-  view.stdin.write('i');
-  view.stdin.write('\x1b[B');
-  await flush();
-  expect(view.lastFrame()).toContain('❯ /issues');
-  expect(view.lastFrame()).not.toContain('/help');
-  view.stdin.write('\x1b[A');
-  view.stdin.write('\t');
-  await flush();
-  expect(view.lastFrame()).toContain('You> /intake');
-  expect(view.lastFrame()).not.toContain('Tab/Enter complete');
+  const view = await renderChat(model);
+  await view.mockInput.typeText('/');
+  await view.waitForFrame((value) => value.includes('/intake'));
+  expect(view.captureCharFrame()).toContain('/help');
+  await view.mockInput.typeText('i');
+  view.mockInput.pressArrow('down');
+  await view.waitForFrame((value) => value.includes('❯ /issues'));
+  expect(view.captureCharFrame()).not.toContain('/help');
+  view.mockInput.pressArrow('up');
+  view.mockInput.pressTab();
+  await view.waitForFrame((value) => value.includes('/intake'));
+  expect(view.captureCharFrame()).not.toContain('Tab/Enter complete');
   expect(model.getSnapshot().messages).toHaveLength(0);
   const first = model.terminal.readLine('You> ');
-  view.stdin.write('\r');
+  view.mockInput.pressEnter();
   expect(await first).toBe('/intake');
 
-  view.stdin.write('/he');
-  view.stdin.write('\r');
+  await view.mockInput.typeText('/he');
+  view.mockInput.pressEnter();
   expect(model.getSnapshot().messages).toHaveLength(1);
   const second = model.terminal.readLine('You> ');
-  view.stdin.write('\r');
+  view.mockInput.pressEnter();
   expect(await second).toBe('/help');
 });
 
 test('controller supplies custom commands and switches suggestions for multiline drafts', async () => {
   const model = createTerminalModel();
-  const view = render(<ChatView model={model} />);
+  const view = await renderChat(model);
   const prompts: string[] = [];
   const task = runChat(
     {
@@ -92,27 +120,25 @@ test('controller supplies custom commands and switches suggestions for multiline
       commands: [{ name: '/intake', description: 'Begin intake', run: () => 'intake' }],
     },
   );
-  await flush();
-  view.stdin.write('/');
-  await flush();
-  expect(view.lastFrame()).toContain('Begin intake');
-  view.stdin.write('paste');
-  view.stdin.write('\r');
-  view.stdin.write('\r');
-  await flush();
+  await view.waitForFrame((value) => value.includes('You>'));
+  await view.mockInput.typeText('/');
+  await view.waitForFrame((value) => value.includes('Begin intake'));
+  await view.mockInput.typeText('paste');
+  view.mockInput.pressEnter();
+  view.mockInput.pressEnter();
+  await view.waitForFrame((value) => value.includes('/send') || value.includes('Enter lines'));
   expect(model.getSnapshot().commands.map(({ name }) => name)).toEqual([
     '/send',
     '/cancel',
     '/exit',
     '/quit',
   ]);
-  view.stdin.write('draft text');
-  view.stdin.write('\r');
-  await flush();
-  view.stdin.write('/s');
-  view.stdin.write('\t');
-  view.stdin.write('\r');
-  await flush();
+  await view.mockInput.typeText('draft text');
+  view.mockInput.pressEnter();
+  await view.mockInput.typeText('/s');
+  view.mockInput.pressTab();
+  view.mockInput.pressEnter();
+  await view.waitFor(() => prompts.length === 1);
   expect(prompts).toEqual(['draft text']);
   expect(model.getSnapshot().commands.some(({ name }) => name === '/intake')).toBe(true);
   model.endInput();

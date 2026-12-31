@@ -1,5 +1,7 @@
 # Case intake
 
+Move this file into the associated case's folder
+
 Replace UNKNOWN with facts you know; leave unresolved facts explicitly UNKNOWN.
 This is a template, not a real case. Nothing below supplies consent, confirms a
 deadline, or selects a research scope. Supporting documents can live beside this

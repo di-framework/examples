@@ -31,3 +31,19 @@ export const CASE_WORKFLOW = [
 ] as const;
 
 export const CASE_WORKFLOW_SEQUENCE = CASE_WORKFLOW.map((step) => step.command).join(' → ');
+
+export const STAGE_ARTIFACTS = {
+  '/intake': '00-intake/intake.md',
+  '/timeline': 'case-work/timeline.md',
+  '/issues': 'case-work/issues.md',
+  '/gaps': 'case-work/gaps.md',
+  '/research': 'case-work/research.md',
+  '/verify': 'case-work/verification.md',
+  '/brief': 'case-work/brief.md',
+} as const;
+
+export type StageCommand = keyof typeof STAGE_ARTIFACTS;
+
+export function isStageCommand(value: string): value is StageCommand {
+  return Object.hasOwn(STAGE_ARTIFACTS, value);
+}

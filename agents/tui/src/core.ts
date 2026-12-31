@@ -13,12 +13,17 @@ export type {
 } from './terminal-model.ts';
 export { createTerminalModel } from './terminal-model.ts';
 export type {
+  ActivityState,
   ChatCommand,
+  ChatErrorContext,
   ChatOptions,
   ChatSession,
   ChatTerminal,
   CommandContext,
   CommandSuggestion,
   MessageRole,
+  SidebarItem,
+  SidebarState,
+  TranscriptMessage,
   WriteOptions,
 } from './types.ts';

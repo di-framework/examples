@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,12 +10,28 @@ import {
   DIMENSIONS,
   MAX_LENGTH,
   MODEL,
+  MODEL_DIRECTORY,
   MODEL_REVISION,
   poolAndNormalize,
   QUERY_PREFIX,
   sha256,
   validateManifest,
 } from '../.agents/plugins/legal/mcp/embeddings.ts';
+
+test.skipIf(!existsSync(join(MODEL_DIRECTORY, 'model.onnx')))(
+  'installed ModernBERT worker runs integer inputs and returns a normalized query vector',
+  async () => {
+    const client = new EmbeddingClient();
+    try {
+      const vector = await client.embed('jurisdiction');
+      expect(vector).toHaveLength(DIMENSIONS);
+      expect(Math.hypot(...vector)).toBeCloseTo(1, 5);
+    } finally {
+      client.close();
+    }
+  },
+  65_000,
+);
 
 test('masked pooling ignores padding and returns unit length vectors', () => {
   const hidden = new Float32Array(DIMENSIONS * 3);
