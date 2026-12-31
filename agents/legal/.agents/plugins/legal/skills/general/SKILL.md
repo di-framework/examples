@@ -36,8 +36,8 @@ citation from verifying its proposition, currency, treatment and applicability.
 Mark checks that could not be performed as unresolved, and carry those limits
 into any brief or draft.
 
-Keep outputs under the established `legal-references/{ST}/` workspace paths.
-Read earlier stage files before reuse, preserve disputed facts and flag stale
+Return the full case stage in the reply for the host to save in SQLite.
+Review prior conversation stages, preserve disputed facts and flag stale
 inputs. Do not represent a provisional research brief as ready for filing.
 For requested state corpus acquisition, activate `state` and complete its
 intake and source-discovery gates; case intake alone does not satisfy them.

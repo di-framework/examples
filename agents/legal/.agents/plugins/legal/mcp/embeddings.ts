@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { Session } from '@di-framework/ml';
 import { Tokenizer } from '@huggingface/tokenizers';
+import { env, InferenceSession, Tensor } from 'onnxruntime-web';
 
 export const MODEL = 'freelawproject/modernbert-embed-base_finetune_512';
 export const MODEL_REVISION = '04f0141fbc045122439d28d51ba670f3091e9ed8';
@@ -50,7 +50,7 @@ export function validateManifest(value: Manifest) {
 /** Attention-mask weighted mean over every non-padding token, then L2 normalization. */
 export function poolAndNormalize(
   hidden: Float32Array,
-  dims: number[],
+  dims: readonly number[],
   mask: readonly number[],
 ): number[] {
   if (
@@ -80,7 +80,7 @@ export function poolAndNormalize(
 /** One model/session per worker. No Python, HTTP or model downloads at query time. */
 export class CourtListenerEmbedder {
   private constructor(
-    private readonly session: Session,
+    private readonly session: InferenceSession,
     private readonly tokenizer: Tokenizer,
   ) {}
 
@@ -116,10 +116,13 @@ export class CourtListenerEmbedder {
       JSON.parse(files.get('tokenizer.json')!.toString()),
       JSON.parse(files.get('tokenizer_config.json')!.toString()),
     );
-    const session = await Session.fromBytes(files.get('model.onnx')!);
+    env.wasm.numThreads = 1;
+    const session = await InferenceSession.create(files.get('model.onnx')!, {
+      executionProviders: ['wasm'],
+    });
     if (
-      session.inputs.join(',') !== 'input_ids,attention_mask' ||
-      session.outputs.join(',') !== 'last_hidden_state'
+      session.inputNames.join(',') !== 'input_ids,attention_mask' ||
+      session.outputNames.join(',') !== 'last_hidden_state'
     ) {
       await session.release();
       throw new Error('Unexpected CourtListener ONNX input/output names');
@@ -157,15 +160,10 @@ export class CourtListenerEmbedder {
     ) {
       throw new Error('Invalid ModernBERT token IDs or attention mask');
     }
+    const dims = [1, ids.length];
     const out = await this.session.run({
-      input_ids: {
-        data: BigInt64Array.from(ids, BigInt),
-        dims: [1, ids.length],
-      },
-      attention_mask: {
-        data: BigInt64Array.from(mask, BigInt),
-        dims: [1, ids.length],
-      },
+      input_ids: new Tensor('int64', BigInt64Array.from(ids, BigInt), dims),
+      attention_mask: new Tensor('int64', BigInt64Array.from(mask, BigInt), dims),
     });
     const hidden = out.last_hidden_state;
     if (!hidden || !(hidden.data instanceof Float32Array))

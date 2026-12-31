@@ -24,7 +24,8 @@
     "@di-framework/ai-utils": "^6",
     "@di-framework/auth": "^6.1.0",
     "@di-framework/core": "^6.1.0",
-    "@di-framework/ml": "^0.1.0",
+    "@di-framework/repo": "^6.1.0",
+    "onnxruntime-web": "1.29.0",
     "@huggingface/tokenizers": "0.2.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@di-framework/tui": "workspace:*"

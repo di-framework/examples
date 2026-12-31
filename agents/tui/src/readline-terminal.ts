@@ -42,6 +42,19 @@ export function createReadlineTerminal({
     write(text, options) {
       output.write(`${options?.role === 'assistant' ? 'Agent: ' : ''}${text}\n\n`);
     },
+    setStatus(text) {
+      if (interactive && text) output.write(`${text}\n`);
+    },
+    setActivity(activity) {
+      if (interactive && activity)
+        output.write(
+          `${activity.label}${activity.detail ? ` · ${activity.detail}` : ''} · Ctrl+C cancels\n`,
+        );
+    },
+    setHeader(header) {
+      if (interactive && header) output.write(`${header}\n`);
+    },
+    setBusy() {},
     onInterrupt(handler) {
       readline.on('SIGINT', handler);
       interrupts?.on('SIGINT', handler);

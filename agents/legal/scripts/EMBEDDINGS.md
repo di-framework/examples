@@ -14,7 +14,8 @@ and output is `last_hidden_state` (float32, `[batch, sequence, 768]`).
 The TypeScript adapter owns tokenization, Python-compatible whitespace stripping,
 right truncation at 8,192 tokens preserving `[SEP]`, masked mean pooling including
 special/prefix tokens, and L2 normalization. The runtime tokenizer is
-`@huggingface/tokenizers`; forward inference is exclusively `@di-framework/ml`.
+`@huggingface/tokenizers`. The Bun worker uses `onnxruntime-web` with the WASM
+execution provider and passes both inputs as `int64` tensors backed by `BigInt64Array`.
 
 The export manifest records model identity, runtime settings, exporter versions,
 and SHA-256 hashes of the graph, tokenizer files, and reference fixtures.

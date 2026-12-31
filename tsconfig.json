@@ -35,6 +35,7 @@
     "agents/legal",
     "agents/ml-researcher",
     "platform/kube-apps",
+    "platform/plugin-workspace/deploy/platform",
     "platform/receipt-worker",
     "platform/warehouse",
     "platform-examples/deploy",

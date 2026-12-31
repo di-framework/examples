@@ -2,7 +2,12 @@ import { parseArgs } from 'node:util';
 import { createChatModel, MessageWindowChatMemory } from '@di-framework/ai';
 import { createLegalAgent } from './agent.ts';
 import { CASE_WORKFLOW_SEQUENCE } from './case-workflow.ts';
+import { ConversationSession } from './conversations.ts';
+import { History } from './database/history.ts';
+import { openLegalConversationStore } from './database/repository.ts';
+import { database } from './database/storage-adapter.ts';
 import { runInteractive } from './interactive.ts';
+import { Progress } from './progress.ts';
 import { createTerminal } from './terminal.ts';
 
 export { createLegalAgent, loadLegalPlugin } from './agent.ts';
@@ -28,13 +33,20 @@ if (import.meta.main) {
       'MODEL optionally overrides the model. Plugin and case data resolve from the working directory.',
     );
   } else {
+    const progress = new Progress();
     const conversationMemory = new MessageWindowChatMemory({ maxMessages: 40 });
-    const conversationId = crypto.randomUUID();
+    const conversations = new ConversationSession(await openLegalConversationStore());
+    await conversations.open();
     const legal = await createLegalAgent(
-      createChatModel({ provider: 'openai', auth: 'subscription' }),
+      createChatModel({
+        provider: 'openai',
+        auth: 'subscription',
+        subscription: { timeoutMs: 600_000, maxCalls: 96, onEvent: progress.event },
+      }),
       {
+        progressTool: progress.tool,
         conversationMemory,
-        conversationId,
+        conversationId: conversations.current.conversationId,
         mcp: !values['no-mcp'],
         onWarning: (message) => console.error(message),
       },
@@ -44,21 +56,13 @@ if (import.meta.main) {
       await runInteractive(
         {
           ...legal,
-          agent: {
-            async chat(message, options) {
-              const before = [...conversationMemory.get(conversationId)];
-              try {
-                const result = await legal.agent.chat(message, options);
-                options?.signal?.throwIfAborted();
-                return result;
-              } catch (error) {
-                // Failed or cancelled requests do not leave an unanswered turn in memory.
-                conversationMemory.replace(conversationId, before);
-                throw error;
-              }
-            },
+          saved: {
+            conversations,
+            history: new History(database),
+            memory: conversationMemory,
+            progress,
           },
-          clearHistory: () => conversationMemory.clear(conversationId),
+          clearHistory: () => conversationMemory.clear(conversations.current.conversationId),
         },
         createTerminal(),
         { intake: values.intake },

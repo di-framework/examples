@@ -21,10 +21,11 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "typecheck": "bun x tsc --noEmit"
+    "typecheck": "bun x tsc --noEmit && bun x tsc --noEmit -p platform/plugin-workspace/deploy/platform"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.13",
+    "@di-framework/biome": "^6.1.0",
     "@types/bun": "latest",
     "@types/node": "^26.6.3",
     "typescript": "^5.9.3"

@@ -6,6 +6,7 @@ const EXIT_COMMANDS: readonly CommandSuggestion[] = [
 ];
 
 export const BUILTIN_COMMANDS: readonly CommandSuggestion[] = [
+  { name: '/retry', description: 'Repeat the last request' },
   { name: '/clear', description: 'Clear conversation history' },
   { name: '/paste', description: 'Compose multiple lines' },
   { name: '/help', description: 'Show commands' },

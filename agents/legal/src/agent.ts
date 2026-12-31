@@ -86,6 +86,7 @@ export function loadLegalPlugin(workspace = process.cwd()): AgentPlugin {
 }
 
 export interface LegalAgentOptions {
+  progressTool?: ToolCallback;
   conversationMemory?: ChatMemory;
   conversationId?: string;
   workspace?: string;
@@ -128,12 +129,16 @@ export async function createLegalAgent(chatModel: ChatModel, options: LegalAgent
       sourceMode: 'replace',
       directories: [skillsDirectory],
       system: [...plugin.rules.map((rule) => rule.content), ...warnings].join('\n\n'),
-      extraTools: sessions.flatMap((session) => session.tools),
+      extraTools: [
+        ...sessions.flatMap((session) => session.tools),
+        ...(options.progressTool ? [options.progressTool] : []),
+      ],
       instructionDiscovery: { workingDirectory: resolve(workspace, '.agents') },
       semanticDiscovery: false,
       shell: false,
       task: false,
-      write: true,
+      write: false,
+      aiIgnore: 'read',
       web: { fetch: true, search: false },
       memories: false,
       todos: false,
